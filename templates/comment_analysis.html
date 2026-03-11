@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Comment Analysis</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #dbe4ee;
+      --accent: #1d4ed8;
+      --ok: #166534;
+      --warn: #92400e;
+      --err: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(145deg, #edf2ff 0%, #f7fbff 50%, #eef4fb 100%);
+    }
+    .container {
+      width: min(1200px, 94vw);
+      margin: 22px auto 50px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+    }
+    .full { grid-column: 1 / -1; }
+    h1 { margin: 0 0 10px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    label { display: inline-block; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      border: 1px solid #cad6e4;
+      border-radius: 10px;
+      background: #fff;
+      padding: 10px 11px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      padding: 10px 13px;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; }
+    button.warning { background: #b45309; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .status {
+      display: inline-block;
+      font-size: 12px;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-weight: 600;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+    }
+    .status.ok {
+      border-color: #86efac;
+      background: #f0fdf4;
+      color: #166534;
+    }
+    .status.run {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .status.err {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: #991b1b;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .msg {
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+      font-size: 14px;
+    }
+    .msg.success { background: #ecfdf3; color: var(--ok); border-color: #b7ebc8; }
+    .msg.warning { background: #fff9ed; color: var(--warn); border-color: #f4d7a6; }
+    .msg.error { background: #fef0f0; color: var(--err); border-color: #f5baba; }
+    .msg.info { background: #edf2ff; color: #1e3a8a; border-color: #c8d7ff; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      background: #fafcff;
+    }
+    .metric .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .metric .v { font-size: 16px; font-weight: 700; }
+    .list {
+      margin: 0;
+      padding-left: 18px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f8fafc; }
+    .pill {
+      border-radius: 999px;
+      border: 1px solid #d3defa;
+      padding: 3px 8px;
+      font-size: 12px;
+      display: inline-block;
+      background: #eef4ff;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .summary-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      background: #fafcff;
+    }
+    .summary-box h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+    .summary-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+    }
+    .summary-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .summary-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body
+  data-sync-status="{{ session.sync_status }}"
+  data-analysis-status="{{ session.analysis_status }}"
+  data-reply-status="{{ session.reply_generation_status }}"
+>
+  <div class="container">
+    <h1>YouTube Comment Analysis</h1>
+    <p class="muted">Sync comments, analyze audience sentiment and intent, then export insights.</p>
+
+    {% if messages %}
+      <div class="card full">
+        {% for level, text in messages %}
+          <div class="msg {{ level }}">{{ text }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="grid">
+      <div class="card">
+        <h2>YouTube Access</h2>
+        <div class="row">
+          <div>Groq API Key:</div>
+          {% if groq_key_present %}
+            <span class="status ok">Configured</span>
+          {% else %}
+            <span class="status">Missing</span>
+          {% endif %}
+        </div>
+        <div class="row">
+          <div>Authentication:</div>
+          {% if session.youtube_authenticated %}
+            <span class="status ok">Connected</span>
+          {% else %}
+            <span class="status">Not connected</span>
+          {% endif %}
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <form method="post" action="{{ base_path }}/authenticate-youtube">
+            <button type="submit">Authenticate YouTube</button>
+          </form>
+          <form method="post" action="{{ base_path }}/refresh-videos">
+            <button type="submit" class="secondary" {% if not session.youtube_authenticated %}disabled{% endif %}>Refresh Videos</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Scope Selection</h2>
+        <form method="post" action="{{ base_path }}/sync-comments">
+          <label for="video_id">Video</label>
+          <select id="video_id" name="video_id">
+            <option value="">-- Select a video --</option>
+            {% for video in session.available_videos %}
+              <option value="{{ video.video_id }}" {% if video.video_id == session.selected_video_id %}selected{% endif %}>
+                {{ video.title }} ({{ video.video_id }})
+              </option>
+            {% endfor %}
+          </select>
+          <div class="muted" style="margin-top:6px;">
+            If list is empty, authenticate and click "Refresh Videos".
+          </div>
+          <label for="max_comments" style="margin-top:10px;">Max comments (cap {{ max_comments_cap }})</label>
+          <input id="max_comments" type="number" name="max_comments" min="1" max="{{ max_comments_cap }}" value="{{ session.max_comments }}">
+          <label for="analysis_model" style="margin-top:10px;">Analysis model</label>
+          <select id="analysis_model" name="analysis_model">
+            {% for model in analysis_models %}
+              <option value="{{ model }}" {% if model == session.selected_analysis_model %}selected{% endif %}>{{ model }}</option>
+            {% endfor %}
+          </select>
+          {% if not analysis_models %}
+            <div class="muted">No analysis models configured.</div>
+          {% endif %}
+          <div class="row" style="margin-top:10px;">
+            <label style="margin:0;">
+              <input type="checkbox" name="include_replies" {% if session.include_replies %}checked{% endif %}>
+              Include replies
+            </label>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button type="submit" {% if session.sync_status == "running" %}disabled{% endif %}>Sync Comments</button>
+            <button formaction="{{ base_path }}/run-analysis" class="secondary" {% if session.analysis_status == "running" %}disabled{% endif %}>Run Analysis</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card full">
+        <h2>Job Status</h2>
+        <div class="row">
+          <div>Sync:</div>
+          <span id="sync-status-badge" class="status">{{ session.sync_status_text }}</span>
+          <span class="pill" id="sync-count-pill">saved={{ session.sync_saved_comments }}</span>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div>Analysis:</div>
+          <span id="analysis-status-badge" class="status">{{ session.analysis_status_text }}</span>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div>Model used:</div>
+          <span class="pill" id="analysis-model-used">{{ session.analysis_model_used or "-" }}</span>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div>Reply suggestions:</div>
+          <span id="reply-status-badge" class="status">{{ session.reply_generation_status_text }}</span>
+          <span class="pill" id="reply-model-used">{{ session.reply_model_used or "-" }}</span>
+        </div>
+      </div>
+
+      <div class="card full">
+        <h2>Insights Overview</h2>
+        <div class="metrics">
+          <div class="metric"><div class="k">Total comments</div><div class="v">{{ insights.total_comments or 0 }}</div></div>
+          <div class="metric"><div class="k">Analyzed</div><div class="v">{{ insights.analyzed_comments or 0 }}</div></div>
+          <div class="metric"><div class="k">Positive</div><div class="v">{{ (insights.sentiment_counts or {}).get('positive', 0) }}</div></div>
+          <div class="metric"><div class="k">Negative</div><div class="v">{{ (insights.sentiment_counts or {}).get('negative', 0) }}</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Top Themes</h2>
+        {% if insights.top_themes %}
+          <ul class="list">
+            {% for item in insights.top_themes %}
+              <li><strong>{{ item.theme }}</strong> ({{ item.count }})</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="muted">No themes available yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Intent Mix</h2>
+        {% if insights.intent_counts %}
+          <ul class="list">
+            {% for key, value in insights.intent_counts.items() %}
+              <li><strong>{{ key }}</strong>: {{ value }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="muted">No intent counts available yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Top Questions</h2>
+        {% if insights.top_questions %}
+          <ul class="list">
+            {% for item in insights.top_questions %}
+              <li>{{ item.text_original }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="muted">No questions identified yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Top Requests</h2>
+        {% if insights.top_requests %}
+          <ul class="list">
+            {% for item in insights.top_requests %}
+              <li>{{ item.text_original }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="muted">No requests identified yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="card full">
+        <h2>Priority Comments</h2>
+        {% if analysis_rows_preview %}
+          <table>
+            <thead>
+              <tr>
+                <th>Priority</th>
+                <th>Intent</th>
+                <th>Sentiment</th>
+                <th>Comment</th>
+                <th>Likes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in analysis_rows_preview %}
+                <tr>
+                  <td>{{ "%.3f"|format(row.priority_score or 0) }}</td>
+                  <td>{{ row.intent_label or "-" }}</td>
+                  <td>{{ row.sentiment_label or "-" }}</td>
+                  <td>{{ row.text_original }}</td>
+                  <td>{{ row.like_count }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <div class="muted">Run sync and analysis to populate priority comments.</div>
+        {% endif %}
+      </div>
+
+      <div class="card full">
+        <h2>Creator Summary & Suggestions</h2>
+        {% set creator_summary = (insights or {}).get("creator_summary", {}) %}
+        {% if creator_summary %}
+          <div class="muted">{{ creator_summary.overview }}</div>
+          <div class="muted" style="margin-top:6px;">
+            Generated by: {{ creator_summary.generated_by_model or "heuristic" }}
+          </div>
+          <div class="summary-pills">
+            <span class="pill">Positive: {{ "%.1f"|format((creator_summary.snapshot or {}).get("positive_pct", 0.0)) }}%</span>
+            <span class="pill">Negative: {{ "%.1f"|format((creator_summary.snapshot or {}).get("negative_pct", 0.0)) }}%</span>
+            <span class="pill">Questions + Requests: {{ "%.1f"|format((creator_summary.snapshot or {}).get("question_or_request_pct", 0.0)) }}%</span>
+            <span class="pill">Confusion + Complaints: {{ "%.1f"|format((creator_summary.snapshot or {}).get("complaint_or_confusion_pct", 0.0)) }}%</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-box">
+              <h3>What's Working</h3>
+              {% if creator_summary.key_strengths %}
+                <ul>
+                  {% for item in creator_summary.key_strengths %}
+                    <li>{{ item }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div class="muted">No clear strengths yet.</div>
+              {% endif %}
+            </div>
+            <div class="summary-box">
+              <h3>What To Improve</h3>
+              {% if creator_summary.improvement_areas %}
+                <ul>
+                  {% for item in creator_summary.improvement_areas %}
+                    <li>{{ item }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div class="muted">No major gaps detected yet.</div>
+              {% endif %}
+            </div>
+            <div class="summary-box">
+              <h3>Suggested Actions</h3>
+              {% if creator_summary.suggested_actions %}
+                <ul>
+                  {% for item in creator_summary.suggested_actions %}
+                    <li>{{ item }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div class="muted">No suggestions yet.</div>
+              {% endif %}
+            </div>
+            <div class="summary-box">
+              <h3>Next Video Opportunities</h3>
+              {% if creator_summary.next_video_opportunities %}
+                <ul>
+                  {% for item in creator_summary.next_video_opportunities %}
+                    <li>{{ item }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div class="muted">No opportunity signals yet.</div>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="muted">Run sync and analysis to generate creator summary and suggestions.</div>
+        {% endif %}
+      </div>
+
+      <div class="card full">
+        <h2>Reply Suggestions</h2>
+        <form method="post" action="{{ base_path }}/generate-replies">
+          <input type="hidden" name="video_id" value="{{ session.selected_video_id }}">
+          <div class="row">
+            <div style="min-width:240px;">
+              <label for="reply_model">Reply model</label>
+              <select id="reply_model" name="reply_model">
+                {% for model in analysis_models %}
+                  <option value="{{ model }}" {% if model == session.selected_reply_model %}selected{% endif %}>{{ model }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div style="min-width:220px;">
+              <label for="tone_profile">Tone profile</label>
+              <select id="tone_profile" name="tone_profile">
+                {% for tone in reply_tone_options %}
+                  <option value="{{ tone }}" {% if tone == session.selected_reply_tone %}selected{% endif %}>{{ tone }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div style="min-width:180px;">
+              <label for="max_suggestions">Max suggestions</label>
+              <input id="max_suggestions" type="number" name="max_suggestions" min="1" max="25" value="10">
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button type="submit">Generate Reply Suggestions</button>
+          </div>
+        </form>
+
+        {% if reply_suggestions %}
+          <table style="margin-top:12px;">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Comment</th>
+                <th>Suggested Reply</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in reply_suggestions %}
+                <tr>
+                  <td>
+                    <div>{{ item.status }}</div>
+                    <div class="muted">{{ item.generated_by_model }}</div>
+                    {% if item.youtube_reply_id %}
+                      <div class="muted">reply_id: {{ item.youtube_reply_id }}</div>
+                    {% endif %}
+                    {% if item.last_error %}
+                      <div class="muted">{{ item.last_error }}</div>
+                    {% endif %}
+                  </td>
+                  <td>{{ item.text_original }}</td>
+                  <td>
+                    <form method="post" action="{{ base_path }}/post-reply">
+                      <input type="hidden" name="comment_id" value="{{ item.comment_id }}">
+                      <textarea name="reply_text" style="min-height:90px;">{{ item.suggested_reply_text }}</textarea>
+                      <div class="row" style="margin-top:8px;">
+                        <button type="submit">Post Reply to YouTube</button>
+                        <button
+                          type="submit"
+                          formaction="{{ base_path }}/mark-reply-status"
+                          name="status"
+                          value="reviewed"
+                          class="secondary"
+                        >
+                          Mark Reviewed
+                        </button>
+                        <button
+                          type="submit"
+                          formaction="{{ base_path }}/mark-reply-status"
+                          name="status"
+                          value="pending"
+                          class="secondary"
+                        >
+                          Mark Pending
+                        </button>
+                      </div>
+                    </form>
+                  </td>
+                  <td>
+                    <form method="post" action="{{ base_path }}/mark-reply-status">
+                      <input type="hidden" name="comment_id" value="{{ item.comment_id }}">
+                      <select name="status">
+                        <option value="pending" {% if item.status == "pending" %}selected{% endif %}>pending</option>
+                        <option value="reviewed" {% if item.status == "reviewed" %}selected{% endif %}>reviewed</option>
+                        <option value="replied" {% if item.status == "replied" %}selected{% endif %}>replied</option>
+                        <option value="failed" {% if item.status == "failed" %}selected{% endif %}>failed</option>
+                      </select>
+                      <div class="row" style="margin-top:8px;">
+                        <button type="submit" class="secondary">Update Status</button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <div class="muted" style="margin-top:10px;">No reply suggestions yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="card full">
+        <h2>Export</h2>
+        <div class="row">
+          <a href="{{ base_path }}/export.csv?video_id={{ session.selected_video_id }}">
+            <button type="button">Download CSV</button>
+          </a>
+          <a href="{{ base_path }}/export.json?video_id={{ session.selected_video_id }}">
+            <button type="button" class="secondary">Download JSON</button>
+          </a>
+          <form method="post" action="{{ base_path }}/reset-session">
+            <button type="submit" class="warning">Reset Session</button>
+          </form>
+        </div>
+      </div>
+
+      {% if synced_videos %}
+        <div class="card full">
+          <h2>Synced Videos</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Video ID</th>
+                <th>Comment Count</th>
+                <th>Last Synced (epoch)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in synced_videos %}
+                <tr>
+                  <td>{{ item.video_id }}</td>
+                  <td>{{ item.comment_count }}</td>
+                  <td>{{ "%.2f"|format(item.last_synced_at or 0) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const body = document.body;
+      const syncBadge = document.getElementById("sync-status-badge");
+      const analysisBadge = document.getElementById("analysis-status-badge");
+      const syncCountPill = document.getElementById("sync-count-pill");
+      const analysisModelUsed = document.getElementById("analysis-model-used");
+      const replyStatusBadge = document.getElementById("reply-status-badge");
+      const replyModelUsed = document.getElementById("reply-model-used");
+
+      const statusClass = (status) => {
+        if (status === "completed") return "status ok";
+        if (status === "running") return "status run";
+        if (status === "error") return "status err";
+        return "status";
+      };
+
+      const applyPayload = (payload) => {
+        const previous = {
+          sync: body.dataset.syncStatus || "idle",
+          analysis: body.dataset.analysisStatus || "idle",
+          reply: body.dataset.replyStatus || "idle",
+        };
+        body.dataset.syncStatus = payload.sync_status || "idle";
+        body.dataset.analysisStatus = payload.analysis_status || "idle";
+        body.dataset.replyStatus = payload.reply_generation_status || "idle";
+
+        syncBadge.className = statusClass(payload.sync_status);
+        syncBadge.textContent = payload.sync_status_text || "-";
+        analysisBadge.className = statusClass(payload.analysis_status);
+        analysisBadge.textContent = payload.analysis_status_text || "-";
+        syncCountPill.textContent = `saved=${payload.sync_saved_comments || 0}`;
+        if (analysisModelUsed) {
+          analysisModelUsed.textContent = payload.analysis_model_used || "-";
+        }
+        if (replyStatusBadge) {
+          replyStatusBadge.className = statusClass(payload.reply_generation_status);
+          replyStatusBadge.textContent = payload.reply_generation_status_text || "-";
+        }
+        if (replyModelUsed) {
+          replyModelUsed.textContent = payload.reply_model_used || "-";
+        }
+
+        const syncDone = previous.sync === "running" && (body.dataset.syncStatus === "completed" || body.dataset.syncStatus === "error");
+        const analysisDone = previous.analysis === "running" && (body.dataset.analysisStatus === "completed" || body.dataset.analysisStatus === "error");
+        const replyDone = previous.reply === "running" && (body.dataset.replyStatus === "completed" || body.dataset.replyStatus === "error");
+        if ((syncDone || analysisDone || replyDone) && !window.__commentAnalysisReloaded) {
+          window.__commentAnalysisReloaded = true;
+          window.location.reload();
+        }
+      };
+
+      const pollStatus = async () => {
+        try {
+          const response = await fetch("{{ base_path }}/status", { cache: "no-store" });
+          if (!response.ok) return;
+          const payload = await response.json();
+          applyPayload(payload);
+        } catch (err) {
+          // ignore transient errors
+        }
+      };
+
+      pollStatus();
+      setInterval(pollStatus, 2000);
+    })();
+  </script>
+</body>
+</html>

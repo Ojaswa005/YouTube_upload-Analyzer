@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Upload Assistant</title>
+  <style>
+    :root {
+      --bg: #f3f7fb;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #dbe4ee;
+      --accent: #1d4ed8;
+      --ok: #166534;
+      --warn: #92400e;
+      --err: #991b1b;
+      --info: #1e3a8a;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #111827;
+      --ink: #e5e7eb;
+      --muted: #93a4b8;
+      --line: #243244;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(145deg, #eaf1f9 0%, #f7fbff 50%, #eef4fb 100%);
+    }
+    [data-theme="dark"] body {
+      background: linear-gradient(145deg, #0b1220 0%, #0f172a 50%, #0c1424 100%);
+    }
+    .container {
+      width: min(1200px, 94vw);
+      margin: 22px auto 50px;
+    }
+    h1 { margin: 0 0 8px; font-size: 34px; }
+    .subtitle { color: var(--muted); margin: 0 0 18px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+    }
+    .full { grid-column: 1 / -1; }
+    .title {
+      margin: 0 0 12px;
+      font-size: 19px;
+      letter-spacing: 0.2px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: inline-block;
+    }
+    input[type="text"], input[type="file"], select, textarea {
+      width: 100%;
+      border: 1px solid #cad6e4;
+      border-radius: 10px;
+      background: #fff;
+      padding: 10px 11px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    button {
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      padding: 10px 13px;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #334155;
+    }
+    button.warning {
+      background: #b45309;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      background: #fafcff;
+    }
+    .metric .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .metric .v { font-size: 15px; font-weight: 600; }
+    .msg {
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border: 1px solid transparent;
+      font-size: 14px;
+    }
+    .msg.success { background: #ecfdf3; color: var(--ok); border-color: #b7ebc8; }
+    .msg.warning { background: #fff9ed; color: var(--warn); border-color: #f4d7a6; }
+    .msg.error { background: #fef0f0; color: var(--err); border-color: #f5baba; }
+    .msg.info { background: #edf2ff; color: var(--info); border-color: #c8d7ff; }
+    .status {
+      display: inline-block;
+      font-size: 12px;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-weight: 600;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+    }
+    .status.ok {
+      border-color: #86efac;
+      background: #f0fdf4;
+      color: #166534;
+    }
+    .status.run {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .status.err {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: #991b1b;
+    }
+    .progress-wrap {
+      margin-top: 8px;
+    }
+    .progress-wrap progress {
+      width: 100%;
+      height: 14px;
+    }
+    .tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tag {
+      background: #e7eefc;
+      color: #1e3a8a;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      border: 1px solid #c8d8ff;
+    }
+    .radio-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    video {
+      width: 100%;
+      max-height: 360px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #000;
+    }
+    .voice-tools {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .thumbnail-preview {
+      width: min(100%, 320px);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-top: 8px;
+      background: #fff;
+      object-fit: cover;
+      aspect-ratio: 16 / 9;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body
+  data-upload-status="{{ session.upload_status }}"
+  data-transcript-status="{{ session.transcript_status }}"
+  data-metadata-status="{{ session.metadata_status }}"
+  data-youtube-status="{{ session.youtube_upload_status }}"
+>
+  <div class="container">
+    <h1>YouTube Upload Assistant</h1>
+    <p class="subtitle">FastAPI version with AI metadata, voice notes, YouTube OAuth and upload.</p>
+
+    {% if messages %}
+      <div class="card full">
+        {% for level, text in messages %}
+          <div class="msg {{ level }}">{{ text }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="grid">
+      <div class="card">
+        <h2 class="title">Configuration</h2>
+        <div class="col">
+          <div>
+            <label for="theme-select">Theme</label>
+            <select id="theme-select">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+          <div class="row">
+            <div>OpenRouter Key:</div>
+            {% if openrouter_key_present %}
+              <span class="status ok">Configured</span>
+            {% else %}
+              <span class="status">Missing</span>
+            {% endif %}
+          </div>
+          <div class="row">
+            <div>Groq Key:</div>
+            {% if groq_key_present %}
+              <span class="status ok">Configured</span>
+            {% else %}
+              <span class="status">Missing</span>
+            {% endif %}
+          </div>
+          <div class="muted">Groq Whisper model: <code>{{ groq_whisper_model }}</code></div>
+          <div class="muted">OAuth file: <code>{{ youtube_client_file }}</code></div>
+          <form method="post" action="{{ base_path }}/authenticate-youtube">
+            <button type="submit">Authenticate with YouTube</button>
+          </form>
+          <div class="row">
+            <div>YouTube:</div>
+            {% if session.youtube_authenticated %}
+              <span class="status ok">Ready</span>
+            {% else %}
+              <span class="status">Not Authenticated</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="title">Voice Notes</h2>
+        <div class="voice-tools">
+          <button type="button" id="start-voice">Record Voice</button>
+          <button type="button" id="stop-voice" class="secondary">Stop</button>
+          <button type="button" id="append-transcript" class="secondary">Append Transcript</button>
+        </div>
+        <div class="muted" id="voice-status">Browser speech recognition idle.</div>
+        <form method="post" action="{{ base_path }}/set-notes">
+          <label for="voice_notes">Notes</label>
+          <textarea id="voice_notes" name="voice_notes">{{ session.voice_notes }}</textarea>
+          <div class="row">
+            <button type="submit">Save Notes</button>
+          </div>
+        </form>
+        <form method="post" action="{{ base_path }}/clear-notes" style="margin-top:8px;">
+          <button type="submit" class="warning">Clear Notes</button>
+        </form>
+        <form method="post" action="{{ base_path }}/generate-video-notes" style="margin-top:8px;">
+          <label for="summary_model">Summary model</label>
+          <select id="summary_model" name="summary_model">
+            {% for model in openrouter_models %}
+              <option value="{{ model }}" {% if model == session.selected_summary_model %}selected{% endif %}>{{ model }}</option>
+            {% endfor %}
+          </select>
+          <button
+            type="submit"
+            class="secondary"
+            {% if (not video_ready and not session.transcript_full_text) or session.transcript_status == "running" %}disabled{% endif %}
+          >
+            Generate Transcript/Notes
+          </button>
+          <div class="muted">If transcript already exists, this will only regenerate summary with selected model.</div>
+        </form>
+        <form method="post" action="{{ base_path }}/apply-summary-notes" style="margin-top:8px;">
+          <button type="submit" class="secondary" {% if not session.transcript_summary_notes %}disabled{% endif %}>
+            Use Summarized Transcript As Notes
+          </button>
+        </form>
+      </div>
+
+      {% if session.transcript_status != "idle" or session.transcript_full_text or session.transcript_summary_notes or session.transcript_stage_text or session.transcript_attempt_log %}
+        <div class="card full">
+          <h2 class="title">Video Audio Transcript Notes</h2>
+          <p class="muted">Instruction: Extract audio from uploaded video, transcribe, then summarize into clean metadata notes.</p>
+          <div class="row">
+            <div>Transcript Status:</div>
+            {% if session.transcript_status == "completed" %}
+              <span id="transcript-status-badge" class="status ok">{{ session.transcript_status_text }}</span>
+            {% elif session.transcript_status == "running" %}
+              <span id="transcript-status-badge" class="status run">{{ session.transcript_status_text }}</span>
+            {% elif session.transcript_status == "error" %}
+              <span id="transcript-status-badge" class="status err">{{ session.transcript_status_text }}</span>
+            {% else %}
+              <span id="transcript-status-badge" class="status">{{ session.transcript_status_text }}</span>
+            {% endif %}
+          </div>
+          <div class="muted" id="transcript-stage-row" {% if not session.transcript_stage_text %}style="display:none;"{% endif %}>
+            Current stage: <span id="transcript-stage-text">{{ session.transcript_stage_text }}</span>
+          </div>
+          <div class="muted">
+            Transcription model:
+            {% if session.transcript_model_used %}
+              <code id="transcript-model-used">{{ session.transcript_model_used }}</code>
+            {% else %}
+              <code id="transcript-model-used">Not started</code>
+            {% endif %}
+          </div>
+          <div class="muted">
+            Summary model:
+            {% if session.transcript_summary_model_used %}
+              <code id="transcript-summary-model-used">{{ session.transcript_summary_model_used }}</code>
+            {% else %}
+              <code id="transcript-summary-model-used">Pending</code>
+            {% endif %}
+          </div>
+          <div
+            class="muted"
+            id="transcript-time-row"
+            data-start="{{ session.transcript_started_at if session.transcript_started_at is not none else '' }}"
+            data-duration="{{ session.transcript_duration_seconds if session.transcript_duration_seconds is not none else '' }}"
+          >
+            {% if session.transcript_duration_seconds is not none %}
+              Time taken: {{ session.transcript_duration_seconds }} seconds
+            {% elif session.transcript_status == "running" and session.transcript_started_at %}
+              Time taken: 0 seconds
+            {% else %}
+              Time taken: -
+            {% endif %}
+          </div>
+          {% if session.transcript_attempt_log %}
+            <div class="muted">Summary attempt log:</div>
+            <div class="col">
+              {% for item in session.transcript_attempt_log %}
+                <div class="muted">- {{ item }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <label for="transcript_full_text">Full Transcript</label>
+          <textarea id="transcript_full_text" readonly>{{ session.transcript_full_text }}</textarea>
+          <label for="transcript_summary_notes">Summarized Notes</label>
+          <textarea id="transcript_summary_notes" readonly>{{ session.transcript_summary_notes }}</textarea>
+        </div>
+      {% endif %}
+
+      <div class="card full">
+        <h2 class="title">Upload Video</h2>
+        <form method="post" action="{{ base_path }}/upload-video" enctype="multipart/form-data">
+          <div class="row">
+            <input type="file" name="video_file" accept=".mp4,.mov,.avi,.mkv" required>
+            <button type="submit">Upload and Analyze</button>
+          </div>
+        </form>
+        <p class="muted">Instruction: Uploading... wait until status becomes complete before final upload.</p>
+        <div class="row">
+          <div>Upload Status:</div>
+          {% if session.upload_status == "completed" %}
+            <span id="upload-status-badge" class="status ok">{{ session.upload_status_text }}</span>
+          {% elif session.upload_status == "running" %}
+            <span id="upload-status-badge" class="status run">{{ session.upload_status_text }}</span>
+          {% elif session.upload_status == "error" %}
+            <span id="upload-status-badge" class="status err">{{ session.upload_status_text }}</span>
+          {% else %}
+            <span id="upload-status-badge" class="status">{{ session.upload_status_text }}</span>
+          {% endif %}
+        </div>
+        {% if video_ready %}
+          <div style="margin-top:12px;">
+            <div class="metrics">
+              <div class="metric"><div class="k">Duration</div><div class="v">{{ session.video_info.get('duration', 'Unknown') }}</div></div>
+              <div class="metric"><div class="k">Size</div><div class="v">{{ session.video_info.get('size', 'Unknown') }}</div></div>
+              <div class="metric"><div class="k">Resolution</div><div class="v">{{ session.video_info.get('resolution', 'Unknown') }}</div></div>
+            </div>
+            <p class="muted">Current file: {{ session.uploaded_video_name }}</p>
+            <video controls src="{{ base_path }}/video-preview"></video>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card full">
+        <h2 class="title">Generate Metadata</h2>
+        <form method="post" action="{{ base_path }}/generate-metadata">
+          <label for="metadata_model">Metadata model</label>
+          <select id="metadata_model" name="metadata_model">
+            {% for model in openrouter_models %}
+              <option value="{{ model }}" {% if model == session.selected_metadata_model %}selected{% endif %}>{{ model }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit">Generate Metadata</button>
+        </form>
+        <p class="muted">Instruction: Metadata generating... wait for completion before YouTube upload.</p>
+        <div class="row">
+          <div>Metadata Status:</div>
+          {% if session.metadata_status == "completed" %}
+            <span id="metadata-status-badge" class="status ok">{{ session.metadata_status_text }}</span>
+          {% elif session.metadata_status == "running" %}
+            <span id="metadata-status-badge" class="status run">{{ session.metadata_status_text }}</span>
+          {% elif session.metadata_status == "error" %}
+            <span id="metadata-status-badge" class="status err">{{ session.metadata_status_text }}</span>
+          {% else %}
+            <span id="metadata-status-badge" class="status">{{ session.metadata_status_text }}</span>
+          {% endif %}
+        </div>
+        <div class="muted">
+          Model in use:
+          {% if session.metadata_current_model %}
+            <code id="metadata-model-used">{{ session.metadata_current_model }}</code>
+          {% else %}
+            <code id="metadata-model-used">Not started</code>
+          {% endif %}
+        </div>
+        <div class="muted" id="metadata-attempt-row" {% if session.metadata_attempt_counter <= 0 %}style="display:none;"{% endif %}>
+          Attempt number: <span id="metadata-attempt-counter">{{ session.metadata_attempt_counter }}</span>
+        </div>
+        <div
+          class="muted"
+          id="metadata-time-row"
+          data-start="{{ session.metadata_started_at if session.metadata_started_at is not none else '' }}"
+          data-duration="{{ session.metadata_duration_seconds if session.metadata_duration_seconds is not none else '' }}"
+        >
+          {% if session.metadata_duration_seconds is not none %}
+            Time taken: {{ session.metadata_duration_seconds }} seconds
+          {% elif session.metadata_status == "running" and session.metadata_started_at %}
+            Time taken: 0 seconds
+          {% else %}
+            Time taken: -
+          {% endif %}
+        </div>
+        {% if session.metadata_attempt_history %}
+          <div class="muted">Model attempt log:</div>
+          <div class="col">
+            {% for item in session.metadata_attempt_history %}
+              <div class="muted">- {{ item }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      {% if session.generated_metadata %}
+        <div class="card full">
+          <h2 class="title">Review Metadata</h2>
+          <div class="col">
+            <div>
+              <label>Suggested Titles</label>
+              <div class="radio-list">
+                {% for title in titles %}
+                  <label>
+                    <input type="radio" name="preview_title" value="{{ title }}" {% if title == session.selected_title %}checked{% endif %} disabled>
+                    {{ title }}
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div>
+              <label>Description Preview</label>
+              <textarea readonly>{{ session.final_description }}</textarea>
+            </div>
+
+            {% if hashtags_by_category %}
+              {% for category, tags in hashtags_by_category.items() %}
+                <div>
+                  <label>{{ category.replace("_", " ").title() }}</label>
+                  <div class="tags">
+                    {% if tags is iterable and tags is not string %}
+                      {% for tag in tags %}
+                        <span class="tag">{{ tag }}</span>
+                      {% endfor %}
+                    {% else %}
+                      <span class="tag">{{ tags }}</span>
+                    {% endif %}
+                  </div>
+                </div>
+              {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card full">
+          <h2 class="title">Upload to YouTube</h2>
+          <p class="muted">Instruction: Uploading to YouTube... monitor percent until it reaches 100%.</p>
+          <div class="row">
+            <div>YouTube Upload Status:</div>
+            {% if session.youtube_upload_status == "completed" %}
+              <span id="youtube-status-badge" class="status ok">{{ session.youtube_upload_status_text }}</span>
+            {% elif session.youtube_upload_status == "running" %}
+              <span id="youtube-status-badge" class="status run">{{ session.youtube_upload_status_text }}</span>
+            {% elif session.youtube_upload_status == "error" %}
+              <span id="youtube-status-badge" class="status err">{{ session.youtube_upload_status_text }}</span>
+            {% else %}
+              <span id="youtube-status-badge" class="status">{{ session.youtube_upload_status_text }}</span>
+            {% endif %}
+          </div>
+          <div class="progress-wrap">
+            <progress id="youtube-progress" value="{{ session.youtube_upload_progress }}" max="100"></progress>
+            <div class="muted" id="youtube-progress-text">{{ session.youtube_upload_progress }}% uploaded</div>
+          </div>
+          <div
+            class="muted"
+            id="youtube-time-row"
+            data-start="{{ session.youtube_upload_started_at if session.youtube_upload_started_at is not none else '' }}"
+            data-duration="{{ session.youtube_upload_duration_seconds if session.youtube_upload_duration_seconds is not none else '' }}"
+          >
+            {% if session.youtube_upload_duration_seconds is not none %}
+              Upload time: {{ session.youtube_upload_duration_seconds }} seconds
+            {% elif session.youtube_upload_status == "running" and session.youtube_upload_started_at %}
+              Upload time: 0 seconds
+            {% else %}
+              Upload time: -
+            {% endif %}
+          </div>
+          {% if session.youtube_video_url %}
+            <div class="muted">Video URL: <a href="{{ session.youtube_video_url }}" target="_blank">{{ session.youtube_video_url }}</a></div>
+          {% endif %}
+          <form method="post" action="{{ base_path }}/upload-youtube" enctype="multipart/form-data">
+            <label>Select Title</label>
+            <div class="radio-list">
+              {% for title in titles %}
+                <label>
+                  <input type="radio" name="selected_title" value="{{ title }}" {% if title == session.selected_title %}checked{% endif %}>
+                  {{ title }}
+                </label>
+              {% endfor %}
+            </div>
+
+            <label for="final_description">Description</label>
+            <textarea id="final_description" name="final_description">{{ session.final_description }}</textarea>
+
+            <label for="custom_tags">Custom tags (comma-separated)</label>
+            <input id="custom_tags" type="text" name="custom_tags" placeholder="tag1, tag2, tag3" value="{{ session.final_tags | join(', ') }}">
+
+            <label for="thumbnail_file">Custom thumbnail image (JPG, PNG, WEBP, max 2MB)</label>
+            <input id="thumbnail_file" type="file" name="thumbnail_file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+            <div class="row" style="margin-top:8px;">
+              <button
+                type="submit"
+                formaction="{{ base_path }}/generate-thumbnail"
+                formmethod="post"
+                class="secondary"
+                {% if session.youtube_upload_status == "running" %}disabled{% endif %}
+              >
+                {% if session.thumbnail_image_path %}
+                  Retry AI Thumbnail
+                {% else %}
+                  Generate AI Thumbnail
+                {% endif %}
+              </button>
+            </div>
+            <div class="muted" style="margin-top:6px;">
+              AI thumbnail prompt source: generated video description.
+            </div>
+            <div class="muted">
+              Selected thumbnail:
+              {% if session.thumbnail_image_name %}
+                <code>{{ session.thumbnail_image_name }}</code>
+              {% else %}
+                <code>None</code>
+              {% endif %}
+            </div>
+            {% if session.thumbnail_image_path %}
+              <img class="thumbnail-preview" src="{{ base_path }}/thumbnail-preview" alt="Thumbnail preview">
+            {% endif %}
+
+            <label for="privacy">Privacy</label>
+            <select id="privacy" name="privacy">
+              <option value="private">private</option>
+              <option value="unlisted">unlisted</option>
+              <option value="public">public</option>
+            </select>
+
+            <div class="row" style="margin-top:10px;">
+              <button type="submit" {% if session.youtube_upload_status == "running" %}disabled{% endif %}>Upload to YouTube</button>
+            </div>
+          </form>
+        </div>
+      {% endif %}
+
+      <div class="card full">
+        <h2 class="title">Reset Session</h2>
+        <form method="post" action="{{ base_path }}/reset-session">
+          <button type="submit" class="warning">Clear Current Session Data</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const body = document.body;
+      const uploadBadge = document.getElementById("upload-status-badge");
+      const transcriptBadge = document.getElementById("transcript-status-badge");
+      const transcriptStageRow = document.getElementById("transcript-stage-row");
+      const transcriptStageText = document.getElementById("transcript-stage-text");
+      const transcriptModelUsed = document.getElementById("transcript-model-used");
+      const transcriptSummaryModelUsed = document.getElementById("transcript-summary-model-used");
+      const transcriptTimeRow = document.getElementById("transcript-time-row");
+      const metadataBadge = document.getElementById("metadata-status-badge");
+      const metadataModelUsed = document.getElementById("metadata-model-used");
+      const metadataAttemptRow = document.getElementById("metadata-attempt-row");
+      const metadataAttemptCounter = document.getElementById("metadata-attempt-counter");
+      const metadataTimeRow = document.getElementById("metadata-time-row");
+      const youtubeBadge = document.getElementById("youtube-status-badge");
+      const youtubeProgress = document.getElementById("youtube-progress");
+      const youtubeProgressText = document.getElementById("youtube-progress-text");
+      const youtubeTimeRow = document.getElementById("youtube-time-row");
+
+      const runningStarts = {
+        transcript: null,
+        metadata: null,
+        youtube: null,
+      };
+
+      const liveState = {
+        upload_status: {{ session.upload_status | tojson }},
+        upload_status_text: {{ session.upload_status_text | tojson }},
+        transcript_status: {{ session.transcript_status | tojson }},
+        transcript_status_text: {{ session.transcript_status_text | tojson }},
+        transcript_stage_text: {{ session.transcript_stage_text | tojson }},
+        transcript_started_at: {{ session.transcript_started_at | tojson }},
+        transcript_duration_seconds: {{ session.transcript_duration_seconds | tojson }},
+        transcript_model_used: {{ session.transcript_model_used | tojson }},
+        transcript_summary_model_used: {{ session.transcript_summary_model_used | tojson }},
+        metadata_status: {{ session.metadata_status | tojson }},
+        metadata_status_text: {{ session.metadata_status_text | tojson }},
+        metadata_current_model: {{ session.metadata_current_model | tojson }},
+        metadata_attempt_counter: {{ session.metadata_attempt_counter | tojson }},
+        metadata_started_at: {{ session.metadata_started_at | tojson }},
+        metadata_duration_seconds: {{ session.metadata_duration_seconds | tojson }},
+        youtube_upload_status: {{ session.youtube_upload_status | tojson }},
+        youtube_upload_status_text: {{ session.youtube_upload_status_text | tojson }},
+        youtube_upload_progress: {{ session.youtube_upload_progress | tojson }},
+        youtube_upload_started_at: {{ session.youtube_upload_started_at | tojson }},
+        youtube_upload_duration_seconds: {{ session.youtube_upload_duration_seconds | tojson }},
+      };
+
+      const statusClass = (status) => {
+        if (status === "completed") {
+          return "status ok";
+        }
+        if (status === "running") {
+          return "status run";
+        }
+        if (status === "error") {
+          return "status err";
+        }
+        return "status";
+      };
+
+      const setBadge = (el, status, text) => {
+        if (!el) {
+          return;
+        }
+        el.className = statusClass(status);
+        el.textContent = text || "-";
+      };
+
+      const readStartValue = (value) => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+      };
+
+      const renderTimer = (row, label, status, startedAt, duration, stateKey) => {
+        if (!row) {
+          return;
+        }
+        if (duration !== null && duration !== undefined) {
+          row.textContent = `${label}: ${duration} seconds`;
+          runningStarts[stateKey] = null;
+          return;
+        }
+        if (status !== "running") {
+          row.textContent = `${label}: -`;
+          runningStarts[stateKey] = null;
+          return;
+        }
+        if (runningStarts[stateKey] === null) {
+          runningStarts[stateKey] = readStartValue(startedAt) || readStartValue(row.dataset.start) || Math.floor(Date.now() / 1000);
+        }
+        const seconds = Math.max(0, Math.floor(Date.now() / 1000 - runningStarts[stateKey]));
+        row.textContent = `${label}: ${seconds} seconds`;
+      };
+
+      const renderLiveState = () => {
+        setBadge(uploadBadge, liveState.upload_status, liveState.upload_status_text);
+        setBadge(transcriptBadge, liveState.transcript_status, liveState.transcript_status_text);
+        setBadge(metadataBadge, liveState.metadata_status, liveState.metadata_status_text);
+        setBadge(youtubeBadge, liveState.youtube_upload_status, liveState.youtube_upload_status_text);
+
+        if (transcriptStageRow && transcriptStageText) {
+          if (liveState.transcript_stage_text) {
+            transcriptStageRow.style.display = "";
+            transcriptStageText.textContent = liveState.transcript_stage_text;
+          } else {
+            transcriptStageRow.style.display = "none";
+            transcriptStageText.textContent = "";
+          }
+        }
+        if (transcriptModelUsed) {
+          transcriptModelUsed.textContent = liveState.transcript_model_used || "Not started";
+        }
+        if (transcriptSummaryModelUsed) {
+          transcriptSummaryModelUsed.textContent = liveState.transcript_summary_model_used || "Pending";
+        }
+        if (metadataModelUsed) {
+          metadataModelUsed.textContent = liveState.metadata_current_model || "Not started";
+        }
+        if (metadataAttemptRow && metadataAttemptCounter) {
+          const attempts = Number(liveState.metadata_attempt_counter || 0);
+          if (attempts > 0) {
+            metadataAttemptRow.style.display = "";
+            metadataAttemptCounter.textContent = String(attempts);
+          } else {
+            metadataAttemptRow.style.display = "none";
+            metadataAttemptCounter.textContent = "0";
+          }
+        }
+        if (youtubeProgress) {
+          const safeProgress = Math.max(0, Math.min(100, Number(liveState.youtube_upload_progress || 0)));
+          youtubeProgress.value = safeProgress;
+          if (youtubeProgressText) {
+            youtubeProgressText.textContent = `${safeProgress}% uploaded`;
+          }
+        }
+
+        renderTimer(
+          transcriptTimeRow,
+          "Time taken",
+          liveState.transcript_status,
+          liveState.transcript_started_at,
+          liveState.transcript_duration_seconds,
+          "transcript"
+        );
+        renderTimer(
+          metadataTimeRow,
+          "Time taken",
+          liveState.metadata_status,
+          liveState.metadata_started_at,
+          liveState.metadata_duration_seconds,
+          "metadata"
+        );
+        renderTimer(
+          youtubeTimeRow,
+          "Upload time",
+          liveState.youtube_upload_status,
+          liveState.youtube_upload_started_at,
+          liveState.youtube_upload_duration_seconds,
+          "youtube"
+        );
+      };
+
+      const reachedTerminal = (previous, current) => {
+        return previous === "running" && (current === "completed" || current === "error");
+      };
+
+      const applyPayload = (payload) => {
+        const previousStatuses = {
+          upload: body.dataset.uploadStatus || "idle",
+          transcript: body.dataset.transcriptStatus || "idle",
+          metadata: body.dataset.metadataStatus || "idle",
+          youtube: body.dataset.youtubeStatus || "idle",
+        };
+
+        Object.assign(liveState, payload);
+
+        body.dataset.uploadStatus = liveState.upload_status || "idle";
+        body.dataset.transcriptStatus = liveState.transcript_status || "idle";
+        body.dataset.metadataStatus = liveState.metadata_status || "idle";
+        body.dataset.youtubeStatus = liveState.youtube_upload_status || "idle";
+
+        renderLiveState();
+
+        const shouldReloadOnce =
+          reachedTerminal(previousStatuses.upload, body.dataset.uploadStatus) ||
+          reachedTerminal(previousStatuses.transcript, body.dataset.transcriptStatus) ||
+          reachedTerminal(previousStatuses.metadata, body.dataset.metadataStatus) ||
+          reachedTerminal(previousStatuses.youtube, body.dataset.youtubeStatus);
+
+        if (shouldReloadOnce && !window.__jobCompletionReloaded) {
+          window.__jobCompletionReloaded = true;
+          window.location.reload();
+        }
+      };
+
+      const pollStatus = async () => {
+        try {
+          const response = await fetch("{{ base_path }}/status", { cache: "no-store" });
+          if (!response.ok) {
+            return;
+          }
+          const payload = await response.json();
+          applyPayload(payload);
+        } catch (err) {
+          // Ignore transient polling errors and keep current UI state.
+        }
+      };
+
+      renderLiveState();
+      setInterval(renderLiveState, 1000);
+      pollStatus();
+      setInterval(pollStatus, 2000);
+    })();
+  </script>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const themeSelect = document.getElementById("theme-select");
+      const savedTheme = localStorage.getItem("yt-uploader-theme") || "light";
+      root.setAttribute("data-theme", savedTheme);
+      themeSelect.value = savedTheme;
+      themeSelect.addEventListener("change", () => {
+        root.setAttribute("data-theme", themeSelect.value);
+        localStorage.setItem("yt-uploader-theme", themeSelect.value);
+      });
+    })();
+  </script>
+
+  <script>
+    (() => {
+      const statusEl = document.getElementById("voice-status");
+      const textArea = document.getElementById("voice_notes");
+      const startBtn = document.getElementById("start-voice");
+      const stopBtn = document.getElementById("stop-voice");
+      const appendBtn = document.getElementById("append-transcript");
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let interimTranscript = "";
+
+      if (!SpeechRecognition) {
+        statusEl.textContent = "Browser speech recognition is not supported. You can type notes manually.";
+        startBtn.disabled = true;
+        stopBtn.disabled = true;
+        appendBtn.disabled = true;
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.interimResults = true;
+      recognition.continuous = true;
+
+      recognition.onstart = () => {
+        statusEl.textContent = "Listening...";
+      };
+
+      recognition.onresult = (event) => {
+        let finalChunk = "";
+        interimTranscript = "";
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalChunk += transcript + " ";
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+        if (finalChunk) {
+          textArea.value = (textArea.value + " " + finalChunk).trim();
+        }
+        statusEl.textContent = interimTranscript ? `Listening... ${interimTranscript}` : "Listening...";
+      };
+
+      recognition.onerror = (event) => {
+        statusEl.textContent = `Speech error: ${event.error}`;
+      };
+
+      recognition.onend = () => {
+        if (!interimTranscript) {
+          statusEl.textContent = "Speech recognition stopped.";
+        }
+      };
+
+      startBtn.addEventListener("click", () => {
+        try {
+          recognition.start();
+        } catch (e) {
+          statusEl.textContent = "Unable to start recording.";
+        }
+      });
+
+      stopBtn.addEventListener("click", () => {
+        try {
+          recognition.stop();
+        } catch (e) {
+          statusEl.textContent = "Recording already stopped.";
+        }
+      });
+
+      appendBtn.addEventListener("click", () => {
+        if (interimTranscript) {
+          textArea.value = (textArea.value + " " + interimTranscript).trim();
+          interimTranscript = "";
+          statusEl.textContent = "Interim transcript appended.";
+        } else {
+          statusEl.textContent = "No interim transcript to append.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

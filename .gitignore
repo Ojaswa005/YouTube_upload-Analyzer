@@ -1,0 +1,61 @@
+# --- Secrets / keys ---
+.env
+.env.*
+!.env.template
+client_secrets.json
+client_secrets*.json
+client_secrets_json.example
+*.pem
+*.key
+*.p12
+
+# --- OAuth / auth tokens ---
+youtube_credentials.pickle
+youtube_comment_credentials.pickle
+token.json
+tokens/
+
+# --- Local databases / runtime data ---
+*.sqlite
+*.sqlite3
+tmp_comment_analysis/
+tmp_uploads/
+
+# --- Logs ---
+*.log
+app_log.txt
+app_logs.txt
+
+# --- Python cache/build ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+youtube_uploader_env/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# --- Exported artifacts / user data ---
+comment_analysis_*.json
+comment_analysis_*.csv
+*_report.json
