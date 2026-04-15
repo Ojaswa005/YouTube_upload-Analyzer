@@ -4,7 +4,7 @@ from .file_storage import (
     save_thumbnail_image,
     save_uploaded_video,
 )
-from .metadata_utils import flatten_hashtags
+from .metadata_utils import flatten_hashtags, sanitize_youtube_tags
 
 __all__ = [
     "save_uploaded_video",
@@ -12,4 +12,5 @@ __all__ = [
     "save_generated_thumbnail",
     "normalize_generated_thumbnail",
     "flatten_hashtags",
+    "sanitize_youtube_tags",
 ]

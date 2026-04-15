@@ -7,7 +7,7 @@ from ..repositories.session_repository import SESSIONS, SESSIONS_LOCK, _set_sess
 from ..services.service_registry import ai_generator, transcript_service
 from ..services.video_service import VideoProcessor
 from ..services.youtube_service import YouTubeUploader
-from ..utils.metadata_utils import flatten_hashtags
+from ..utils.metadata_utils import flatten_hashtags, sanitize_youtube_tags
 
 def _video_finalize_worker(session_id: str, video_path_str: str, filename: str) -> None:
     video_path = Path(video_path_str)
@@ -311,7 +311,7 @@ def _metadata_worker(
         titles = metadata.get("titles", []) if isinstance(metadata, dict) else []
         selected_title = str(titles[0]) if isinstance(titles, list) and titles else "Untitled Video"
         final_description = str(metadata.get("description", "")) if isinstance(metadata, dict) else ""
-        final_tags = flatten_hashtags(metadata)
+        final_tags = sanitize_youtube_tags(flatten_hashtags(metadata))
         is_fallback = bool(metadata.get("_is_fallback")) if isinstance(metadata, dict) else False
         fallback_reason = str(metadata.get("_fallback_reason", "")).strip() if isinstance(metadata, dict) else ""
         source_model = str(metadata.get("_source_model", "")).strip() if isinstance(metadata, dict) else ""

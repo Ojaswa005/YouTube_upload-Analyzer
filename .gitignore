@@ -45,6 +45,7 @@ dist/
 .venv/
 venv/
 env/
+myenv/
 youtube_uploader_env/
 
 # --- IDE / OS ---

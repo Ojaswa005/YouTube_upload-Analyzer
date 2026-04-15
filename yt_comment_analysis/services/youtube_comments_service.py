@@ -53,6 +53,11 @@ class YouTubeCommentsService:
             details = str(exc).lower()
         return "insufficientpermissions" in details or "insufficient permission" in details
 
+    @staticmethod
+    def _is_invalid_grant_error(exc: Exception) -> bool:
+        details = str(exc).lower()
+        return "invalid_grant" in details
+
     def authenticate(self) -> Tuple[bool, str]:
         logger.info("YouTube comment auth started.")
         try:
@@ -66,12 +71,27 @@ class YouTubeCommentsService:
 
             if not self.credentials or not self.credentials.valid:
                 if self.credentials and self.credentials.expired and self.credentials.refresh_token:
-                    self.credentials.refresh(GoogleAuthRequest())
-                    if not self._has_required_scopes():
-                        logger.warning("Refreshed token still missing required scopes; forcing re-consent.")
-                        self._clear_cached_credentials()
-                    else:
-                        logger.info("Refreshed comment credentials.")
+                    try:
+                        self.credentials.refresh(GoogleAuthRequest())
+                        if not self._has_required_scopes():
+                            logger.warning("Refreshed token still missing required scopes; forcing re-consent.")
+                            self._clear_cached_credentials()
+                        else:
+                            logger.info("Refreshed comment credentials.")
+                    except Exception as exc:
+                        if "scope has changed" in str(exc).lower():
+                            logger.warning("Cached comment credentials have conflicting scopes; forcing re-consent.")
+                            self._clear_cached_credentials()
+                        elif self._is_invalid_grant_error(exc):
+                            logger.warning("Cached comment credentials were rejected by Google; forcing re-consent.")
+                            self._clear_cached_credentials()
+                            return (
+                                False,
+                                "Your saved YouTube comment authorization expired or was revoked. "
+                                "Please click Authenticate YouTube again and grant permissions.",
+                            )
+                        else:
+                            raise
                 else:
                     if not CLIENT_SECRETS_FILE.exists():
                         msg = f"Missing YouTube OAuth file: {CLIENT_SECRETS_FILE}"
@@ -85,7 +105,6 @@ class YouTubeCommentsService:
                         port=0,
                         prompt="consent",
                         access_type="offline",
-                        include_granted_scopes="true",
                     )
                     with YOUTUBE_COMMENT_CREDENTIALS_FILE.open("wb") as token:
                         pickle.dump(self.credentials, token)

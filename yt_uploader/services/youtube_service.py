@@ -10,11 +10,25 @@ from googleapiclient.http import MediaFileUpload
 
 from ..core.config import CLIENT_SECRETS_FILE, SCOPES, YOUTUBE_CREDENTIALS_FILE
 from ..core.logging import logger
+from ..utils.metadata_utils import sanitize_youtube_tags
 
 class YouTubeUploader:
     def __init__(self):
         self.youtube_service = None
         self.credentials = None
+
+    def _start_oauth_flow(self):
+        if not CLIENT_SECRETS_FILE.exists():
+            msg = f"Missing YouTube OAuth file: {CLIENT_SECRETS_FILE}"
+            logger.error(msg)
+            raise FileNotFoundError(msg)
+
+        flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRETS_FILE), SCOPES)
+        credentials = flow.run_local_server(port=0)
+        with YOUTUBE_CREDENTIALS_FILE.open("wb") as token:
+            pickle.dump(credentials, token)
+        logger.info("Saved new YouTube credentials.")
+        return credentials
 
     def authenticate(self) -> Tuple[bool, str]:
         logger.info("YouTube auth started.")
@@ -26,19 +40,18 @@ class YouTubeUploader:
 
             if not self.credentials or not self.credentials.valid:
                 if self.credentials and self.credentials.expired and self.credentials.refresh_token:
-                    self.credentials.refresh(GoogleAuthRequest())
-                    logger.info("Refreshed YouTube credentials.")
+                    try:
+                        self.credentials.refresh(GoogleAuthRequest())
+                        logger.info("Refreshed YouTube credentials.")
+                    except Exception as exc:
+                        if "scope has changed" in str(exc).lower():
+                            logger.warning("Cached YouTube credentials have outdated scopes. Re-running OAuth flow.")
+                            YOUTUBE_CREDENTIALS_FILE.unlink(missing_ok=True)
+                            self.credentials = self._start_oauth_flow()
+                        else:
+                            raise
                 else:
-                    if not CLIENT_SECRETS_FILE.exists():
-                        msg = f"Missing YouTube OAuth file: {CLIENT_SECRETS_FILE}"
-                        logger.error(msg)
-                        return False, msg
-
-                    flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRETS_FILE), SCOPES)
-                    self.credentials = flow.run_local_server(port=0)
-                    with YOUTUBE_CREDENTIALS_FILE.open("wb") as token:
-                        pickle.dump(self.credentials, token)
-                    logger.info("Saved new YouTube credentials.")
+                    self.credentials = self._start_oauth_flow()
 
             self.youtube_service = build("youtube", "v3", credentials=self.credentials)
             logger.info("YouTube service initialized.")
@@ -60,18 +73,19 @@ class YouTubeUploader:
             return None, "YouTube not authenticated."
 
         try:
+            valid_tags = sanitize_youtube_tags(tags)
             logger.info(
-                "Starting upload. file=%s title_len=%s tags_count=%s privacy=%s",
+                "Starting upload. file=%s title_len=%s tags_count=%s sanitized_tags_count=%s privacy=%s",
                 video_path,
                 len(title or ""),
                 len(tags or []),
+                len(valid_tags),
                 privacy_status,
             )
             body = {
                 "snippet": {
                     "title": title,
                     "description": description,
-                    "tags": tags,
                     "categoryId": "22",
                 },
                 "status": {
@@ -79,6 +93,8 @@ class YouTubeUploader:
                     "selfDeclaredMadeForKids": False,
                 },
             }
+            if valid_tags:
+                body["snippet"]["tags"] = valid_tags
 
             media = MediaFileUpload(str(video_path), resumable=True)
             upload_request = self.youtube_service.videos().insert(

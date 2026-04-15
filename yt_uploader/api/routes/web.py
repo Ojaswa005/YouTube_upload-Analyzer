@@ -162,7 +162,11 @@ async def index(request: Request):
         "hashtags_by_category": hashtags_by_category,
         "video_ready": bool(session.uploaded_video_path and Path(session.uploaded_video_path).exists()),
     }
-    response = request.app.state.templates.TemplateResponse("index.html", context)
+    response = request.app.state.templates.TemplateResponse(
+        request,
+        "index.html",
+        context,
+    )
     set_session_cookie(response, session_id)
     return response
 

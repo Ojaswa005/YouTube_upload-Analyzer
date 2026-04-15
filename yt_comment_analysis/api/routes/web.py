@@ -111,7 +111,11 @@ async def index(request: Request):
             "direct",
         ],
     }
-    response = request.app.state.templates.TemplateResponse("comment_analysis.html", context)
+    response = request.app.state.templates.TemplateResponse(
+        request,
+        "comment_analysis.html",
+        context,
+    )
     set_session_cookie(response, session_id)
     return response
 
